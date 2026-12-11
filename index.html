@@ -128,6 +128,10 @@ nav svg{width:36px;height:36px;fill:none;stroke:#fff;stroke-width:2.5;stroke-lin
 .slot svg{flex:1;min-height:0;width:100%}
 .slot>.x{position:absolute;top:-7px;right:-7px;width:28px;height:28px;border-radius:50%;background:#222;color:#fff;box-shadow:none;padding:0;font-size:20px}
 body.pick #grid button:nth-child(-n+2){opacity:.3}
+#grid{position:relative;z-index:1}
+#home::after{content:"";position:absolute;inset:70px 0 80px;margin:auto;width:min(75vw,380px);aspect-ratio:1;z-index:0;pointer-events:none;opacity:0;transition:opacity .3s;
+ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M42 8L58 9L57 42L92 41L91 58L58 59L59 92L42 91L43 59L8 58L9 41L43 42Z' fill='%23000'/%3E%3C/svg%3E") center/contain no-repeat}
+body.pick #home::after{opacity:.12}
 .slot>.wait svg{animation:blink 1s ease-in-out infinite}
 @keyframes blink{50%{opacity:.15}}
 #val{position:fixed;inset:0;z-index:6;background:#000c;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5vh;color:#fff;opacity:0;visibility:hidden;transition:.3s}
@@ -301,20 +305,11 @@ const FX=[
  x=>{const y=new Float32Array(x.length),notes=[];let f=220;for(let t=0,next=0;t<x.length;t+=sr*.01){if(t>=next){f=220*2**((Math.floor(Math.random()*17)-7)/12);next=t+sr*(.15+Math.random()*.3)}notes.push(f)}
   resing(y,x,analyze(x),t=>notes[t/(sr*.01)|0]||f,1,0);return y}],
 ['8D',p('M21 62Q15 27 50 26T79 62L71 62Q72 36 50 35T29 62Z','steel')+p('M15 54L32 52L35 78L18 80Q10 68 15 54ZM68 52L85 55Q91 69 82 81L65 78Z','purple')+p('M77 18Q51 -1 24 17M37 17L23 18L26 5M23 85Q49 103 77 86M64 85L78 84L75 97',0,'#05f',4),x=>{const w=verb(x,.78,1.5);return w.map((v,i)=>v*.5+(x[i]||0)*.7)}],
-['Mosquito',p('M45 46C30 32 12 22 7 33C5 45 28 54 45 50Z','ice')+p('M55 46C70 32 88 22 93 33C95 45 72 54 55 50Z','ice')
- +p('M42 52L24 58L14 78M42 58L28 72L26 92M44 64L36 80L40 96M58 52L76 58L86 78M58 58L72 72L74 92M56 64L64 80L60 96',0,'#000',1.2)
- +p('M42 58C38 74 44 92 50 96C56 92 62 74 58 58Z','dark')+p('M40 70L60 70M41 79L59 79M44 88L56 88',0,'#aaa',.9)
- +p('M39 46C39 34 61 34 61 46C61 58 39 58 39 46Z','dark')+dot(50,28,7,'dark')+p('M50 22L50 3',0,'#000',2.2)+p('M46 23Q42 17 43 13M54 23Q58 17 57 13',0,'#000',1),
+['Bug',p('M30 62L22 80M42 66L38 86M58 66L64 86M70 62L80 79',0,'#111',2)+p('M50 46C46 26 62 12 84 10C90 24 74 44 58 52Z','#555')+p('M34 56C40 42 74 42 84 56C88 68 40 74 34 56Z','#1a1a1a')+dot(28,56,10,'#1a1a1a')+p('M44 48C42 34 52 28 62 28C64 38 58 46 52 50Z','#444'),
  x=>{const y=shift(x,2.4);let e=0;const b=map(y,(v,i)=>{e+=(Math.abs(v)-e)*.003;return v*(.35+.65*osc(i,175))+.35*e*osc(i,440+35*osc(i,7))});return filt(b,'hp',800).map(v=>v*1.5)}],
-['Cat',p('M12 40L16 6L38 24Q50 20 62 24L84 6L88 40Q92 80 50 90Q8 80 12 40Z','orange')+p('M21 16L22 31L32 26ZM79 16L78 31L68 26Z','#f9a8b8')+dot(34,50,8,'green')+dot(66,50,8,'green')+p('M34 42L35 58M66 42L65 58')+p('M46 62L54 62L50 67Z','#e8728a')+p('M50 67Q44 76 37 71M50 67Q56 76 63 71M30 66L5 61M30 71L7 77M70 66L95 60M70 71L93 78',0,'#000',1.1),
- x=>{const N=x.length,u=new Float32Array(N).fill(-1),env=[];let e=0,pk=0,s0=-1;
-  for(let k=0;k<N;k++){e+=(Math.abs(x[k])-e)*.002;env.push(e);pk=Math.max(pk,e)}
-  for(let k=0;k<=N;k++){const on=k<N&&env[k]>pk*.12;if(on&&s0<0)s0=k;
-   if((!on||k-s0>sr*.55)&&s0>=0){if(k-s0>sr*.12)for(let m=s0;m<k;m++)u[m]=(m-s0)/(k-s0);s0=on?k:-1}}
-  const y=new Float32Array(N);resing(y,x,analyze(x),t=>{const q=u[t|0]??-1;return q<0?500:420+420*Math.sin(Math.PI*Math.min(1,q*1.15))-80*q},1,0);
-  const ee=filt(y,'bp',2300,.7),ow=filt(y,'lp',900),nose=filt(y,'bp',1200,.9);
-  return map(y,(v,k)=>{const q=Math.max(0,u[k]),w=Math.sin(Math.PI*q);return v*.25+ee[k]*1.5*w+ow[k]*1.2*q*q+nose[k]*.5*(1-q)})}],
-['Scary Ghost',p('M12 94V44a37 41 0 0 1 75-1L88 95 75 84 63 97 50 84 38 97 25 84Z','hole')+p('M24 37L45 46L27 54ZM76 37L55 46L73 54Z','red')+p('M28 63L36 72L42 60L49 74L55 60L62 73L67 61L73 70L69 82Q50 92 33 82Z','#e6e6e0'),
+['Cat',p('M12 40L16 6L38 24Q50 20 62 24L84 6L88 40Q92 80 50 90Q8 80 12 40Z','orange')+p('M21 16L22 31L32 26ZM79 16L78 31L68 26Z','#f9a8b8')+dot(34,50,8,'green')+dot(66,50,8,'green')+'<ellipse cx="34" cy="50" rx="4.2" ry="6.2" fill="#000" stroke="none"/><ellipse cx="66" cy="50" rx="4.2" ry="6.2" fill="#000" stroke="none"/>'+p('M46 62L54 62L50 67Z','#e8728a')+p('M50 67Q44 76 37 71M50 67Q56 76 63 71M30 66L5 61M30 71L7 77M70 66L95 60M70 71L93 78',0,'#000',1.1),
+ x=>rate(shift(x,2**(10/12)),speed(-2))],
+['Scary Ghost',p('M12 94V44a37 41 0 0 1 75-1L88 95 75 84 63 97 50 84 38 97 25 84Z','hole')+p('M24 37L45 46L27 54ZM76 37L55 46L73 54Z','red')+p('M27 57L36 70L43 58L50 72L57 58L64 70L73 57Z','#e6e6e0')+p('M25 80L29 71L35 80L43 65L50 80L57 65L65 80L71 71L75 80Z','#e6e6e0'),
  x=>{const lo=shift(x,.55),hi=shift(x,1.5),d=Math.floor(sr*.03),m=map(lo,(v,i)=>v*(.65+.35*osc(i,38))+.18*(hi[i-d]||0));
   const slow=rate(wob(m,.4,.004),.82),w=verb(echo(slow,.33,.5,2),.85,2.2);return drive(w.map((v,i)=>v*.7+(slow[i]||0)*.8),2.6)}]
 ];
