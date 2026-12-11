@@ -121,6 +121,21 @@ nav svg{width:36px;height:36px;fill:none;stroke:#fff;stroke-width:2.5;stroke-lin
  #divider{display:block;position:fixed;z-index:4;top:0;bottom:0;left:calc(var(--x) - 8px);width:12px;cursor:col-resize;touch-action:none}
  #divider:hover,#divider.drag{background:linear-gradient(90deg,transparent 4px,#09f 4px 8px,transparent 8px)}
 }
+#slots{display:none;flex:1;min-height:0;margin:14px;grid-template-columns:repeat(3,minmax(0,130px));grid-template-rows:repeat(2,minmax(0,130px));gap:12px;justify-content:center;align-content:center}
+.slot{position:relative;min-height:0}
+.slot>button{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px;border-radius:16px;background:#fff9;box-shadow:inset 0 2px 6px #0005,0 2px 0 #fff;font-weight:700;font-size:17px}
+.slot svg{flex:1;min-height:0;width:100%}
+.slot>.x{position:absolute;top:-7px;right:-7px;width:28px;height:28px;border-radius:50%;background:#222;color:#fff;box-shadow:none;padding:0;font-size:20px}
+body.pick #grid button:nth-child(-n+2){opacity:.3}
+#val{position:fixed;inset:0;z-index:6;background:#000c;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5vh;color:#fff;opacity:0;visibility:hidden;transition:.3s}
+#val.show{opacity:1;visibility:visible}
+#val h2{font-weight:500;font-size:48px}
+#val>div{display:flex;align-items:center;justify-content:center;gap:28px;width:100%}
+#val>div:not(.thumbs) button{width:76px;height:76px;border-radius:50%;font-size:48px;color:#000;background:linear-gradient(#fff,#bbb);box-shadow:0 4px 0 #777}
+#val b{font-weight:500;font-size:64px;min-width:90px;text-align:center}
+#val .thumbs button{max-width:320px;margin-top:18px}
+#val .thumbs button::before{clip-path:polygon(0 0,100% 20%,95% 100%,0 73%)}
+#val .thumbs svg{top:-24px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -136,6 +151,7 @@ nav svg{width:36px;height:36px;fill:none;stroke:#fff;stroke-width:2.5;stroke-lin
  <header id="title">You</header>
  <div id="wave"><canvas></canvas><div id="spin" role="status" aria-label="Loading"></div><div id="hint">Tap the red button to record</div></div>
  <button id="big" aria-label="Back to voice effects"></button>
+ <div id="slots"></div>
  <div id="pitch"><button data-d="-1" aria-label="Less">−</button><span id="amt"></span><button data-d="1" aria-label="More">+</button></div>
  <div id="deck"><div id="pill">
   <button id="rec" aria-label="Record"></button>
@@ -161,6 +177,7 @@ nav svg{width:36px;height:36px;fill:none;stroke:#fff;stroke-width:2.5;stroke-lin
  <div class="thumbs"><button type="button" id="cno" aria-label="Cancel"><svg viewBox="0 0 100 106" fill="#000" stroke="#fff" stroke-width="4" style="rotate:180deg"><path d="M6 48L38 41L47 5L65 11L60 41L74 46L63 97L10 90ZM78 41L94 46L82 100L66 95Z"/></svg></button><button type="button" id="cok" aria-label="Apply crop"><svg viewBox="0 0 100 106" fill="#000" stroke="#fff" stroke-width="4"><path d="M6 48L38 41L47 5L65 11L60 41L74 46L63 97L10 90ZM78 41L94 46L82 100L66 95Z"/></svg></button></div>
 </div>
 <div id="divider" title="Drag to resize, double-click to reset"></div>
+<div id="val" role="dialog" aria-label="Adjust effect"><h2></h2><div><button data-d="-1" aria-label="Less">−</button><b></b><button data-d="1" aria-label="More">+</button></div><div class="thumbs"><button type="button" id="vok" aria-label="Done"><svg viewBox="0 0 100 106" fill="#000" stroke="#fff" stroke-width="4"><path d="M6 48L38 41L47 5L65 11L60 41L74 46L63 97L10 90ZM78 41L94 46L82 100L66 95Z"/></svg></button></div></div>
 <input type="file" id="file" accept="audio/*" hidden>
 
 <script>
@@ -220,6 +237,7 @@ const WARP={Shrink:q=>1+1.3*q**1.3,'Low Battery':q=>1-.6*q**1.2};
 const semis={Pitch:2,Deep:1,Speed:2},LIMIT={Pitch:[1,12],Deep:[1,12],Speed:[-8,8]};
 const FX=[
 ['You',man(),x=>x],
+['Merge',man()+'<circle cx="50" cy="69" r="19" fill="url(#green)"/>'+p('M50 58L50.5 80M39 69.5L61 68.5',0,'#fff',5),x=>x],
 ['Echo',man(18,.25,.9)+man(8,.5,.9)+man(-8,1,.9),x=>echo(x,.25,.45,1.5)],
 ['Reverse',dot(50,50,48,'stone').replace('url(#stone)','#e4e4e4')+dot(50,50,43.3,'#f1f1f1')+p('M50 2v4.7M50 93.3V98M2 50h4.7M93.3 50H98')
  +p('M50 50C40 62 26 64 21 49M51 49C50 28 62 23 71 24C79 25 81 31 81 38')+p('M21 42L25.5 49.5Q21 49 16 52Q18 46 21 42ZM75 34Q80 37 85.5 37L80 45Q77 40 75 34Z','#000')+dot(50,50,4.6),x=>x.slice().reverse()],
@@ -291,6 +309,7 @@ const ICON={play:ic('-4 -4 94 82','<path d="M0 0L86 34L18 74Z"/>'),pause:ic('20 
  stop:ic('0 0 48 48','<path d="M10 11L37 9L39 37L12 39Z"/>')};
 $('#play').innerHTML=ICON.play;$('#rec').innerHTML=ICON.mic;
 
+const speed=v=>v<0?1/(1-.25*v):1+.25*v;
 /* effects run in a background worker so the page never freezes */
 const SRC=`let sr,semis;const map=${map},at=${at},rate=${rate},echo=${echo},verb=${verb},osc=${osc},ring=${ring},wob=${wob},drive=${drive};
 ${shift}
@@ -299,8 +318,9 @@ ${analyze}
 ${resing}
 ${drift}
 const WARP={Shrink:${WARP.Shrink},'Low Battery':${WARP['Low Battery']}};
-const FX=[${FX.map(f=>f[2])}];
-onmessage=e=>{const m=e.data;sr=m.sr;semis=m.semis;const y=FX[m.cur](m.d).map(v=>Math.max(-1,Math.min(1,v)));postMessage(y,[y.buffer])}`;
+const FX=[${FX.map(f=>f[2])}],NAMES=${JSON.stringify(FX.map(f=>f[0]))},speed=${speed};
+onmessage=e=>{const m=e.data;sr=m.sr;semis=m.semis;let y=m.d;if(m.chain){for(const c of m.chain){semis={...m.semis,[c.n]:c.v};y=FX[NAMES.indexOf(c.n)](y);if(c.n=='Speed')y=rate(y,speed(c.v))}}else y=FX[m.cur](y);
+y=y.map(v=>Math.max(-1,Math.min(1,v)));postMessage(y,[y.buffer])}`;
 const URLW=URL.createObjectURL(new Blob([SRC],{type:'text/javascript'}));
 let job=null,want=false,peaks=[];
 const rev=()=>FX[cur][0]=='Reverse';
@@ -320,7 +340,7 @@ function build(resume){want=resume||(!!job&&want);job?.terminate();job=null;stop
   const n=70,step=seen.length/n|0;for(let i=0;i<n;i++){let m=0;for(let j=i*step;j<(i+1)*step;j++)m=Math.max(m,Math.abs(seen[j]));peaks.push(m)}
   if(rev())peaks.reverse();busy(false);draw();if(want)play()};
  job.onerror=()=>{job=null;busy(false);hint.textContent='That effect didn’t load, try again'};
- job.postMessage({d:raw.getChannelData(0).slice(),sr:rt,semis,cur})}
+ job.postMessage({d:raw.getChannelData(0).slice(),sr:rt,semis,cur,chain:FX[cur][0]=='Merge'?slots.filter(Boolean):null})}
 function draw(){const w=cv.width=cv.clientWidth*devicePixelRatio,h=cv.height=cv.clientHeight*devicePixelRatio,c=cv.getContext('2d');
  if(!buf||!w)return;const n=peaks.length,top=Math.max(...peaks,.01),pad=h*.25,X=i=>pad+(w-2*pad)*i/(n-1),Y=(i,s)=>h/2+s*Math.max(.01,peaks[i]/top)*h*.4;
  const g=c.createLinearGradient(0,0,w,0);g.addColorStop(0,'#09f');g.addColorStop(1,'#00f');c.fillStyle=g;c.beginPath();
@@ -373,24 +393,45 @@ $('#dl').onclick=()=>{if(!buf){open_();return}const d=final(),v=new DataView(new
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([v],{type:'audio/wav'}));a.download=FX[cur][0]+'.wav';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
 
 /* screens */
-const open_=()=>{document.body.classList.add('p');draw()};
+const open_=()=>{endPick();document.body.classList.add('p');draw()};
 const close_=()=>{if(wide.matches||recorder)return;want=false;stop();document.body.classList.remove('p')};
-function select(i){if(recorder)return;cur=i;
+function select(i){if(recorder)return;endPick();cur=i;
  [...$('#grid').children].forEach((b,k)=>b.classList.toggle('on',k==i));
- $('#title').textContent=FX[i][0];const big=$('#big');
+ $('#title').textContent=FX[i][0];const m=FX[i][0]=='Merge';$('#big').style.display=m?'none':'';$('#slots').style.display=m?'grid':'none';const big=$('#big');
  const swap=()=>{big.innerHTML=svg(FX[cur][1]);big.firstChild.style.opacity=0;big.firstChild.getBoundingClientRect();big.firstChild.style.opacity=1};
  if(big.firstChild){big.firstChild.style.opacity=0;setTimeout(swap,250)}else swap();
  $('#pitch').style.display=FX[i][0] in semis?'flex':'none';label();flip();build()}
-FX.forEach((f,i)=>{const b=document.createElement('button');b.innerHTML=svg(f[1])+f[0];b.onclick=()=>{select(i);open_()};$('#grid').append(b)});
+FX.forEach((f,i)=>{const b=document.createElement('button');b.innerHTML=svg(f[1])+f[0];b.onclick=()=>{if(picking!=null)return fill(f[0]);select(i);open_()};$('#grid').append(b)});
 function label(){const n=FX[cur][0],v=semis[n];$('#amt').textContent=n+' '+(v>0?'+':'')+v}
 function flip(){const k=FX.findIndex(f=>f[0]=='Speed'),t=semis.Speed<0?'scaleX(-1)':'';
  $('#grid').children[k].firstChild.style.transform=t;$('#big').style.transform=cur==k?t:''}
 $('#pitch').onclick=e=>{const d=+e.target.dataset.d,n=FX[cur][0];if(!d||recorder)return;const v=Math.max(LIMIT[n][0],Math.min(LIMIT[n][1],semis[n]+d));
  if(v==semis[n])return;const was=!!src;semis[n]=v;label();flip();if(n!='Speed')build(was);else if(was)play();else want=want&&!!job};
 $('#big').onclick=close_;
+/* ---------- merge: six slots, applied in order ---------- */
+const slots=Array(6).fill(null),DEF={Pitch:2,Deep:1,Speed:2};
+let picking=null,editing=null;
+function endPick(){picking=null;document.body.classList.remove('pick');$('#home header').textContent='Voice Effects'}
+const sign=v=>(v>0?'+':'')+v;
+function drawSlots(){const box=$('#slots');box.innerHTML='';slots.forEach((c,i)=>{const el=document.createElement('div'),b=document.createElement('button');el.className='slot';
+ if(c){const e=FX.find(f=>f[0]==c.n);b.innerHTML=svg(e[1])+c.n+(c.n in DEF?' '+sign(c.v):'');if(c.v<0)b.firstChild.style.transform='scaleX(-1)'}
+ else b.innerHTML=svg(p('M50 24L51 76M24 51L76 49',0,'#333',9));
+ b.setAttribute('aria-label',c?'Change '+c.n:'Add effect to slot '+(i+1));
+ b.onclick=()=>{if(recorder)return;if(picking===i)return endPick();picking=i;stop();document.body.classList.add('pick');$('#home header').textContent='Pick an effect';
+  if(!wide.matches)document.body.classList.remove('p')};
+ el.append(b);if(c){const x=document.createElement('button');x.className='x';x.textContent='×';x.setAttribute('aria-label','Remove '+c.n);x.onclick=()=>{if(recorder)return;endPick();slots[i]=null;drawSlots();build()};el.append(x)}
+ box.append(el)})}
+function fill(n){if(n=='You'||n=='Merge'||recorder)return;const i=picking;slots[i]={n,v:DEF[n]};open_();
+ if(n in DEF){editing=i;showVal();$('#val').classList.add('show')}else{drawSlots();build()}}
+function showVal(){const c=slots[editing];$('#val h2').textContent=c.n;$('#val b').textContent=sign(c.v)}
+$('#val').onclick=e=>{const d=+e.target.dataset.d,c=slots[editing];if(!d||!c)return;c.v=Math.max(LIMIT[c.n][0],Math.min(LIMIT[c.n][1],c.v+d));showVal()};
+function doneVal(){$('#val').classList.remove('show');editing=null;drawSlots();build()}
+$('#vok').onclick=doneVal;
+drawSlots();
+
 /* swipe between the two screens; they always snap fully into place */
 let sx=null,sy,swiped=false;
-addEventListener('pointerdown',e=>{swiped=false;sx=e.target.closest('#wave,nav,#list,#modal,#crop')?null:e.clientX;sy=e.clientY});
+addEventListener('pointerdown',e=>{swiped=false;sx=e.target.closest('#wave,nav,#list,#modal,#crop,#val')?null:e.clientX;sy=e.clientY});
 addEventListener('pointerup',e=>{if(sx==null||wide.matches)return;const dx=e.clientX-sx;sx=null;
  if(Math.abs(dx)<50||Math.abs(dx)<Math.abs(e.clientY-sy)*1.3)return;swiped=true;dx<0?open_():close_()});
 addEventListener('pointercancel',()=>sx=null);
@@ -409,7 +450,8 @@ const dismiss=()=>{onName=null;$('#name').blur();$('#modal').classList.remove('s
 $('#no').onclick=dismiss;
 const isOpen=id=>$(id).classList.contains('show'),typing=e=>e.target.tagName=='INPUT'&&e.target.type!='file';
 addEventListener('keydown',e=>{
- if(e.key=='Escape'){if(isOpen('#crop'))closeCrop();else if(isOpen('#modal'))dismiss();else if(isOpen('#list'))$('#back').click();return}
+ if(isOpen('#val')){if(e.key=='Escape')doneVal();return}
+ if(e.key=='Escape'){if(picking!=null)endPick();else if(isOpen('#crop'))closeCrop();else if(isOpen('#modal'))dismiss();else if(isOpen('#list'))$('#back').click();return}
  if(isOpen('#modal')||typing(e)||e.ctrlKey||e.metaKey||e.altKey)return;
  if(e.code=='Space'){e.preventDefault();if(e.repeat)return;if(isOpen('#crop'))$('#cplay').click();else if(isOpen('#list'))now?.go.click();else if(!$('#play').disabled&&!recorder)$('#play').click()}
  else if(e.key.toLowerCase()=='m'&&!e.repeat&&!isOpen('#list')&&!isOpen('#crop')){open_();$('#rec').click()}});
