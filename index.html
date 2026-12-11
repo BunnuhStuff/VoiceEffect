@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" href="icon180.png">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#000000">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden}
@@ -95,7 +95,8 @@ nav svg{width:36px;height:36px;fill:none;stroke:#fff;stroke-width:2.5;stroke-lin
 .info{flex:1;min-width:0}
 .info b{display:block;font-weight:500;font-size:46px;line-height:1.35;margin-bottom:-6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .info small{font-size:19px;display:block;margin-bottom:6px}
-.bar{height:40px;border:5px solid #677384;border-radius:30px;background:#fff;overflow:hidden;cursor:pointer;touch-action:none}
+.bar span{position:absolute;inset:0;display:grid;place-items:center;font-weight:400;font-size:20px;color:#000;pointer-events:none}
+.bar{position:relative;height:40px;border:5px solid #677384;border-radius:30px;background:#fff;overflow:hidden;cursor:pointer;touch-action:none}
 .bar i{display:block;height:100%;width:0;background:#0064ff;border-radius:30px}
 .go{width:76px;height:76px;border-radius:50%;background:#00ff75;flex:none}
 .go svg{width:34px;height:34px;fill:#fff;vertical-align:middle}
@@ -138,6 +139,7 @@ body.pick #grid button:nth-child(-n+2){opacity:.3}
 #val .thumbs button{max-width:320px;margin-top:18px}
 #val .thumbs button::before{clip-path:polygon(0 0,100% 20%,95% 100%,0 73%)}
 #val .thumbs svg{top:-24px}
+@media (orientation:portrait){#grid{grid-template-columns:repeat(4,1fr)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -297,7 +299,8 @@ const FX=[
  x=>{const a=echo(x,.011,.6,.3),w=verb(a,.74,.8);return filt(w,'bp',900,.5).map((v,i)=>v*.7+w[i]*.5+(x[i]||0)*.35)}],
 ['Weird Melody',p('M30 24L82 12L83 27L31 39Z','purple')+p('M30 30l6-1 3 49-7 1ZM76 19l6-1 5 49-7 1Z','purple')+`<ellipse cx="27" cy="80" rx="13" ry="10" transform="rotate(-18 27 80)" fill="url(#purple)"/><ellipse cx="75" cy="70" rx="13" ry="10" transform="rotate(-18 75 70)" fill="url(#purple)"/>`,
  x=>{const y=new Float32Array(x.length),notes=[];let f=220;for(let t=0,next=0;t<x.length;t+=sr*.01){if(t>=next){f=220*2**((Math.floor(Math.random()*17)-7)/12);next=t+sr*(.15+Math.random()*.3)}notes.push(f)}
-  resing(y,x,analyze(x),t=>notes[t/(sr*.01)|0]||f,1,0);return y}]
+  resing(y,x,analyze(x),t=>notes[t/(sr*.01)|0]||f,1,0);return y}],
+['8D',p('M21 62Q15 27 50 26T79 62L71 62Q72 36 50 35T29 62Z','steel')+p('M15 54L32 52L35 78L18 80Q10 68 15 54ZM68 52L85 55Q91 69 82 81L65 78Z','purple')+p('M77 18Q51 -1 24 17M37 17L23 18L26 5M23 85Q49 103 77 86M64 85L78 84L75 97',0,'#05f',4),x=>{const w=verb(x,.78,1.5);return w.map((v,i)=>v*.5+(x[i]||0)*.7)}]
 ];
 
 /* ---------- state ---------- */
@@ -326,8 +329,14 @@ y=y.map(v=>Math.max(-1,Math.min(1,v)));postMessage(y,[y.buffer])}`;
 const URLW=URL.createObjectURL(new Blob([SRC],{type:'text/javascript'}));
 let job=null,want=false,peaks=[];
 const rev=()=>FX[cur][0]=='Reverse';
+/* 8D is the one stereo effect: the sound circles between the ears, quieter as it passes behind */
+let mono=null;
+const spinning=()=>!!raw?.spin||FX[cur][0]=='8D'||FX[cur][0]=='Stack'&&slots.some(c=>c?.n=='8D');
+function pan(x,r){const L=new Float32Array(x.length),R=new Float32Array(x.length);
+ for(let i=0;i<x.length;i++){const a=2*Math.PI*i/r/5,q=(Math.sin(a)*.95+1)*Math.PI/4,g=.8+.2*Math.cos(a);L[i]=x[i]*Math.cos(q)*g;R[i]=x[i]*Math.sin(q)*g}return[L,R]}
+function mkBuf(x,r,spin){const ch=spin?pan(x,r):[x],b=AC().createBuffer(ch.length,Math.max(1,x.length),r);ch.forEach((d,i)=>b.getChannelData(i).set(d));return b}
 const pace=()=>FX[cur][0]!='Speed'?1:semis.Speed<0?1/(1-.25*semis.Speed):1+.25*semis.Speed;
-const final=()=>pace()==1?buf.getChannelData(0):rate(buf.getChannelData(0),pace());
+const final=()=>pace()==1?mono:rate(mono,pace());
 /* where the playhead sits (0 to 1) for a moment in the audio, and the other way round */
 let warp=null;
 const spot=t=>warp?warp[Math.min(warp.length-1,t*buf.sampleRate|0)]:rev()?1-t/buf.duration:t/buf.duration;
@@ -336,7 +345,7 @@ function busy(on){$('#wave').classList.toggle('busy',on);$('#play').disabled=on;
 function build(resume){want=resume||(!!job&&want);job?.terminate();job=null;stop();pos=0;buf=null;peaks=[];warp=null;draw();
  if(!raw){busy(false);hint.textContent='Tap the red button to record';return}
  busy(true);const rt=raw.sampleRate;job=new Worker(URLW);
- job.onmessage=e=>{job.terminate();job=null;const d=e.data;buf=AC().createBuffer(1,Math.max(1,d.length),rt);buf.getChannelData(0).set(d);
+ job.onmessage=e=>{job.terminate();job=null;const d=e.data;mono=d;buf=mkBuf(d,rt,spinning());
   const curve=WARP[FX[cur][0]],seen=curve?raw.getChannelData(0):d;
   if(curve){const N=seen.length,w=[];for(let p=0;p<N;p+=curve(p/N))w.push(p/N);warp=w}
   const n=70,step=seen.length/n|0;for(let i=0;i<n;i++){let m=0;for(let j=i*step;j<(i+1)*step;j++)m=Math.max(m,Math.abs(seen[j]));peaks.push(m)}
@@ -388,10 +397,10 @@ $('#rec').onclick=async()=>{if(recorder){recorder.stop();return}if(starting)retu
  }catch{hint.textContent='Allow microphone access to record'}starting=false};
 $('#imp').onclick=()=>$('#file').click();
 $('#file').onchange=e=>{const f=e.target.files[0];if(f){open_();load(f)}e.target.value=''};
-$('#dl').onclick=()=>{if(!buf){open_();return}const d=final(),v=new DataView(new ArrayBuffer(44+d.length*2));
- const s=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0))),u=(o,n)=>v.setUint32(o,n,true),h=(o,n)=>v.setUint16(o,n,true);
- s(0,'RIFF');u(4,36+d.length*2);s(8,'WAVEfmt ');u(16,16);h(20,1);h(22,1);u(24,buf.sampleRate);u(28,buf.sampleRate*2);h(32,2);h(34,16);s(36,'data');u(40,d.length*2);
- d.forEach((x,i)=>v.setInt16(44+i*2,x*32767,true));
+$('#dl').onclick=()=>{if(!buf){open_();return}const ch=spinning()?pan(final(),buf.sampleRate):[final()],n=ch.length,len=ch[0].length,size=len*n*2,v=new DataView(new ArrayBuffer(44+size));
+ const s=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0))),u=(o,x)=>v.setUint32(o,x,true),h=(o,x)=>v.setUint16(o,x,true);
+ s(0,'RIFF');u(4,36+size);s(8,'WAVEfmt ');u(16,16);h(20,1);h(22,n);u(24,buf.sampleRate);u(28,buf.sampleRate*n*2);h(32,n*2);h(34,16);s(36,'data');u(40,size);
+ ch.forEach((d,c)=>d.forEach((x,i)=>v.setInt16(44+(i*n+c)*2,x*32767,true)));
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([v],{type:'audio/wav'}));a.download=FX[cur][0]+'.wav';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
 
 /* screens */
@@ -462,31 +471,34 @@ $('#modal form').onsubmit=async e=>{e.preventDefault();const done=onName;if(!don
  try{await done($('#name').value.trim()||'Audio');dismiss()}catch{onName=done;$('#name').value='';$('#name').placeholder='Couldn’t save'}};
 
 $('#save').onclick=()=>{if(!buf){open_();if(!job&&!recorder)hint.textContent='Record something first, then save';return}
- stop();const data=Int16Array.from(final(),v=>v*32767),rt=buf.sampleRate;
- ask('',async name=>{await db('readwrite',o=>o.put({id:Date.now(),name,rate:rt,data}));navigator.storage?.persist?.();
+ stop();const data=Int16Array.from(final(),v=>v*32767),rt=buf.sampleRate,spin=spinning();
+ ask('',async name=>{await db('readwrite',o=>o.put({id:Date.now(),name,rate:rt,data,spin}));navigator.storage?.persist?.();
   const b=$('#badge');b.textContent='+'+ ++count;b.style.display='block';clearTimeout(badgeT);badgeT=setTimeout(clearBadge,10000)})};
 const clearBadge=()=>{count=0;$('#badge').style.display='none'};
 
 let ls=null,now=null;
-const toBuf=c=>{const b=AC().createBuffer(1,c.data.length,c.rate);b.getChannelData(0).set(Float32Array.from(c.data,v=>v/32767));return b};
+const samples=c=>Float32Array.from(c.data,v=>v/32767),toBuf=c=>mkBuf(samples(c),c.rate,c.spin);
+const clock=t=>{t=Math.round(t);return (t/60|0)+':'+String(t%60).padStart(2,'0')};
+/* fill the bar and update its time label */
+function mark(fill,t,d){fill.style.width=t/d*100+'%';fill.nextElementSibling.textContent=clock(t>=d?d:Math.floor(t))+'/'+clock(d)}
 function halt(){if(!now)return;if(ls){ls.onended=null;ls.stop();ls=null}now.go.innerHTML=ICON.play}
 function run(){AC();const n=now;if(n.pos>=n.b.duration-.02)n.pos=0;ls=ctx.createBufferSource();ls.buffer=n.b;ls.connect(ctx.destination);
  const t=ctx.currentTime-n.pos;ls.start(0,n.pos);n.go.innerHTML=ICON.pause;const me=ls;
- me.onended=()=>{n.pos=n.b.duration;halt();n.fill.style.width='100%'};
- const step=()=>{if(ls!==me)return;n.pos=Math.min(n.b.duration,ctx.currentTime-t);n.fill.style.width=n.pos/n.b.duration*100+'%';requestAnimationFrame(step)};step()}
+ me.onended=()=>{n.pos=n.b.duration;halt();mark(n.fill,n.b.duration,n.b.duration)};
+ const step=()=>{if(ls!==me)return;n.pos=Math.min(n.b.duration,ctx.currentTime-t);mark(n.fill,n.pos,n.b.duration);requestAnimationFrame(step)};step()}
 
 async function showList(){const box=$('#items');let all;
  try{all=await db('readonly',o=>o.getAll())}catch{box.innerHTML='<p id="empty">This browser isn’t letting the app store clips.</p>';return}
  halt();now=null;box.innerHTML=all.length?'':'<p id="empty">Nothing saved yet. Press Save to keep a clip.</p>';
  for(const c of all.reverse()){const el=document.createElement('article');el.className='item';
   el.innerHTML=`<svg class="bg" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0 2L100 8L100 91L0 98Z" fill="#dce8fc"/><path d="M0 2L100 8M0 98L100 91" stroke="#000" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>
-  <div class="top"><div class="info"><b></b><small>Date Created: ${new Date(c.id).toLocaleDateString('en-US',{month:'2-digit',day:'2-digit',year:'numeric'})}</small><div class="bar"><i></i></div></div><button class="go" aria-label="Play">${ICON.play}</button></div>
-  <div class="acts"><button>Delete</button><button>Rename</button><button>Open</button></div>`;
+  <div class="top"><div class="info"><b></b><small>Date Created: ${new Date(c.id).toLocaleDateString('en-US',{month:'2-digit',day:'2-digit',year:'numeric'})}</small><div class="bar"><i></i><span>0:00/${clock(c.data.length/c.rate)}</span></div></div><button class="go" aria-label="Play">${ICON.play}</button></div>
+  <div class="acts"><button>Delete</button><button>Rename</button><button>Use</button></div>`;
   el.querySelector('b').textContent=c.name;
   const go=el.querySelector('.go'),bar=el.querySelector('.bar'),fill=bar.firstChild,[del,ren,opn]=el.querySelectorAll('.acts button');
-  const pick=()=>{if(now?.id!=c.id){halt();if(now)now.fill.style.width=0;now={id:c.id,b:toBuf(c),pos:0,go,fill}}return now};
+  const pick=()=>{if(now?.id!=c.id){halt();if(now)mark(now.fill,0,now.b.duration);now={id:c.id,b:toBuf(c),pos:0,go,fill}}return now};
   go.onclick=()=>{if(now?.id==c.id&&ls)halt();else{pick();halt();run()}};
-  const seek=e=>{const n=pick(),r=bar.getBoundingClientRect();halt();n.pos=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*n.b.duration;fill.style.width=n.pos/n.b.duration*100+'%'};
+  const seek=e=>{const n=pick(),r=bar.getBoundingClientRect();halt();n.pos=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*n.b.duration;mark(fill,n.pos,n.b.duration)};
   let held=false,resume=false;
   bar.onpointerdown=e=>{resume=!!ls&&now?.id==c.id;held=true;bar.setPointerCapture(e.pointerId);seek(e)};
   bar.onpointermove=e=>held&&seek(e);
@@ -494,7 +506,7 @@ async function showList(){const box=$('#items');let all;
   del.onclick=async()=>{if(del.textContent=='Delete'){del.textContent='Tap again';setTimeout(()=>del.textContent='Delete',3000);return}
    halt();await db('readwrite',o=>o.delete(c.id));showList()};
   ren.onclick=()=>{halt();ask(c.name,async name=>{await db('readwrite',o=>o.put({...c,name}));showList()})};
-  opn.onclick=()=>{if(recorder)return;halt();$('#list').classList.remove('show');raw=toBuf(c);select(0);open_()};
+  opn.onclick=()=>{if(recorder)return;halt();$('#list').classList.remove('show');raw=mkBuf(samples(c),c.rate);raw.spin=c.spin;select(0);open_()};
   box.append(el)}}
 $('#listbtn').onclick=()=>{if(recorder)return;want=false;stop();clearBadge();showList();$('#list').classList.add('show')};
 $('#back').onclick=()=>{halt();$('#list').classList.remove('show')};
@@ -525,7 +537,7 @@ $('#cropbtn').onclick=()=>{if(recorder)return;if(!raw){open_();hint.textContent=
  const top=Math.max(...cpk,.01);cpk=cpk.map(v=>v/top);cstop();$('#crop').classList.add('show');drawCrop()};
 $('#cno').onclick=closeCrop;
 $('#cok').onclick=()=>{const d=raw.getChannelData(0).slice(A*raw.length|0,Math.ceil(B*raw.length)),b=AC().createBuffer(1,d.length,raw.sampleRate);
- b.getChannelData(0).set(d);const changed=d.length<raw.length;closeCrop();if(changed){raw=b;build()}open_()};
+ b.getChannelData(0).set(d);b.spin=raw.spin;const changed=d.length<raw.length;closeCrop();if(changed){raw=b;build()}open_()};
 addEventListener('resize',()=>{if($('#crop').classList.contains('show'))drawCrop()});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
