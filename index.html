@@ -349,16 +349,17 @@ cv.onpointerup=cv.onpointercancel=()=>{if(!drag)return;drag=false;if(was)play()}
 async function load(blob,auto){job?.terminate();job=null;stop();buf=null;draw();busy(true);try{const a=await AC().decodeAudioData(await blob.arrayBuffer());
   const n=Math.min(a.length,a.sampleRate*120),m=ctx.createBuffer(1,n,a.sampleRate),o=m.getChannelData(0);
   for(let c=0;c<a.numberOfChannels;c++){const d=a.getChannelData(c);for(let i=0;i<n;i++)o[i]+=d[i]/a.numberOfChannels}
+  if(auto){let pk=0;for(const v of o)pk=Math.max(pk,Math.abs(v));const g=Math.min(8,.9/(pk||1));for(let i=0;i<n;i++)o[i]*=g}
   raw=m;build(auto)}catch{busy(false);hint.textContent='That audio couldn’t be opened'}}
 let mic=null;
 const micOn=on=>mic?.getTracks().forEach(k=>k.enabled=on);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&!recorder&&!starting){mic?.getTracks().forEach(k=>k.stop());mic=null}});
 $('#rec').onclick=async()=>{if(recorder){recorder.stop();return}if(starting)return;starting=true;AC();stop();
- try{if(!mic?.getTracks().some(k=>k.readyState=='live'))mic=await navigator.mediaDevices.getUserMedia({audio:true});
+ try{if(!mic?.getTracks().some(k=>k.readyState=='live'))mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
   micOn(true);const s=mic,parts=[];
-  recorder=new MediaRecorder(s);recorder.ondataavailable=e=>parts.push(e.data);
+  recorder=new MediaRecorder(s,{audioBitsPerSecond:128000});recorder.ondataavailable=e=>parts.push(e.data);
   const limit=setTimeout(()=>recorder&&recorder.stop(),60000);
-  recorder.onstop=()=>{clearTimeout(limit);micOn(false);recorder=null;
+  recorder.onstop=()=>{clearTimeout(limit);micOn(false);if(/Android/i.test(navigator.userAgent)){s.getTracks().forEach(k=>k.stop());mic=null}recorder=null;
    $('#rec').innerHTML=ICON.mic;$('#rec').classList.remove('live');load(new Blob(parts,{type:parts[0]?.type}),true)};
   recorder.start();$('#rec').innerHTML=ICON.stop;$('#rec').classList.add('live');
   job?.terminate();job=null;busy(false);buf=null;draw();hint.textContent='Recording… tap again to stop';
