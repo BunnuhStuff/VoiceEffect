@@ -56,10 +56,10 @@ nav{position:fixed;z-index:3;left:0;bottom:0;width:100%;display:flex;justify-con
 nav button{font-size:20px;display:flex;flex-direction:column;align-items:center;min-width:52px}
 nav svg{width:36px;height:36px;fill:none;stroke:#fff;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 @media (orientation:landscape){
- #home{right:43%;border-right:4px solid #000}
+ #home{right:calc(100% - var(--x));border-right:4px solid #000}
  #home,#player{transform:none!important;transition:none}
- #player{left:57%;padding-bottom:0}
- nav{width:57%;border-right:4px solid #000}
+ #player{left:var(--x);padding-bottom:0}
+ nav{width:var(--x);border-right:4px solid #000}
  #big{cursor:default}
  #wave{height:84px;margin-top:8px}
  #deck{padding:10px}
@@ -111,6 +111,16 @@ nav svg{width:36px;height:36px;fill:none;stroke:#fff;stroke-width:2.5;stroke-lin
 #area::after{content:"";position:absolute;left:-24px;right:-24px;top:100%;height:70px}
 #cplay{margin-top:3vh}
 #crop .thumbs{width:100%}
+#divider{display:none}
+:root{--x:57%}
+/* draggable split: the player never gets thinner than a slim phone, the grid never thinner than its buttons */
+@media (orientation:landscape) and (min-width:760px){
+ :root{--x:clamp(420px,var(--split,57%),calc(100% - 340px))}
+}
+@media (orientation:landscape) and (min-width:760px) and (hover:hover) and (pointer:fine){
+ #divider{display:block;position:fixed;z-index:4;top:0;bottom:0;left:calc(var(--x) - 8px);width:12px;cursor:col-resize;touch-action:none}
+ #divider:hover,#divider.drag{background:linear-gradient(90deg,transparent 4px,#09f 4px 8px,transparent 8px)}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -150,6 +160,7 @@ nav svg{width:36px;height:36px;fill:none;stroke:#fff;stroke-width:2.5;stroke-lin
  <button id="cplay" class="go" aria-label="Play selection"></button>
  <div class="thumbs"><button type="button" id="cno" aria-label="Cancel"><svg viewBox="0 0 100 106" fill="#000" stroke="#fff" stroke-width="4" style="rotate:180deg"><path d="M6 48L38 41L47 5L65 11L60 41L74 46L63 97L10 90ZM78 41L94 46L82 100L66 95Z"/></svg></button><button type="button" id="cok" aria-label="Apply crop"><svg viewBox="0 0 100 106" fill="#000" stroke="#fff" stroke-width="4"><path d="M6 48L38 41L47 5L65 11L60 41L74 46L63 97L10 90ZM78 41L94 46L82 100L66 95Z"/></svg></button></div>
 </div>
+<div id="divider" title="Drag to resize, double-click to reset"></div>
 <input type="file" id="file" accept="audio/*" hidden>
 
 <script>
@@ -472,6 +483,16 @@ $('#cok').onclick=()=>{const d=raw.getChannelData(0).slice(A*raw.length|0,Math.c
  b.getChannelData(0).set(d);const changed=d.length<raw.length;closeCrop();if(changed){raw=b;build()}open_()};
 addEventListener('resize',()=>{if($('#crop').classList.contains('show'))drawCrop()});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+/* ---------- resizable split ---------- */
+const div=$('#divider'),root=document.documentElement.style;
+const setSplit=v=>{v?root.setProperty('--split',v):root.removeProperty('--split');draw();
+ try{v?localStorage.setItem('voice-split',v):localStorage.removeItem('voice-split')}catch{}};
+div.onpointerdown=e=>{e.preventDefault();div.setPointerCapture(e.pointerId);div.classList.add('drag')};
+div.onpointermove=e=>{if(div.classList.contains('drag'))setSplit(Math.max(420,Math.min(innerWidth-340,e.clientX))/innerWidth*100+'%')};
+div.onpointerup=div.onpointercancel=()=>div.classList.remove('drag');
+div.ondblclick=()=>setSplit(null);
+try{const v=localStorage.getItem('voice-split');if(v)setSplit(v)}catch{}
 </script>
 </body>
 </html>
