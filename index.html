@@ -127,6 +127,8 @@ nav svg{width:36px;height:36px;fill:none;stroke:#fff;stroke-width:2.5;stroke-lin
 .slot svg{flex:1;min-height:0;width:100%}
 .slot>.x{position:absolute;top:-7px;right:-7px;width:28px;height:28px;border-radius:50%;background:#222;color:#fff;box-shadow:none;padding:0;font-size:20px}
 body.pick #grid button:nth-child(-n+2){opacity:.3}
+.slot>.wait svg{animation:blink 1s ease-in-out infinite}
+@keyframes blink{50%{opacity:.15}}
 #val{position:fixed;inset:0;z-index:6;background:#000c;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5vh;color:#fff;opacity:0;visibility:hidden;transition:.3s}
 #val.show{opacity:1;visibility:visible}
 #val h2{font-weight:500;font-size:48px}
@@ -145,7 +147,7 @@ body.pick #grid button:nth-child(-n+2){opacity:.3}
 <linearGradient id="r" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#a00000"/><stop offset="1" stop-color="#5a0000"/></linearGradient>
 </defs></svg>
 
-<section class="panel" id="home"><header>Voice Effects</header><div id="grid"></div></section>
+<section class="panel" id="home"><header>Voices</header><div id="grid"></div></section>
 
 <section class="panel" id="player">
  <header id="title">You</header>
@@ -237,7 +239,7 @@ const WARP={Shrink:q=>1+1.3*q**1.3,'Low Battery':q=>1-.6*q**1.2};
 const semis={Pitch:2,Deep:1,Speed:2},LIMIT={Pitch:[1,12],Deep:[1,12],Speed:[-8,8]};
 const FX=[
 ['You',man(),x=>x],
-['Merge',man()+'<circle cx="50" cy="69" r="19" fill="url(#green)"/>'+p('M50 58L50.5 80M39 69.5L61 68.5',0,'#fff',5),x=>x],
+['Stack',man()+'<circle cx="50" cy="69" r="19" fill="url(#green)"/>'+p('M50 58L50.5 80M39 69.5L61 68.5',0,'#fff',5),x=>x],
 ['Echo',man(18,.25,.9)+man(8,.5,.9)+man(-8,1,.9),x=>echo(x,.25,.45,1.5)],
 ['Reverse',dot(50,50,48,'stone').replace('url(#stone)','#e4e4e4')+dot(50,50,43.3,'#f1f1f1')+p('M50 2v4.7M50 93.3V98M2 50h4.7M93.3 50H98')
  +p('M50 50C40 62 26 64 21 49M51 49C50 28 62 23 71 24C79 25 81 31 81 38')+p('M21 42L25.5 49.5Q21 49 16 52Q18 46 21 42ZM75 34Q80 37 85.5 37L80 45Q77 40 75 34Z','#000')+dot(50,50,4.6),x=>x.slice().reverse()],
@@ -340,7 +342,7 @@ function build(resume){want=resume||(!!job&&want);job?.terminate();job=null;stop
   const n=70,step=seen.length/n|0;for(let i=0;i<n;i++){let m=0;for(let j=i*step;j<(i+1)*step;j++)m=Math.max(m,Math.abs(seen[j]));peaks.push(m)}
   if(rev())peaks.reverse();busy(false);draw();if(want)play()};
  job.onerror=()=>{job=null;busy(false);hint.textContent='That effect didn’t load, try again'};
- job.postMessage({d:raw.getChannelData(0).slice(),sr:rt,semis,cur,chain:FX[cur][0]=='Merge'?slots.filter(Boolean):null})}
+ job.postMessage({d:raw.getChannelData(0).slice(),sr:rt,semis,cur,chain:FX[cur][0]=='Stack'?slots.filter(Boolean):null})}
 function draw(){const w=cv.width=cv.clientWidth*devicePixelRatio,h=cv.height=cv.clientHeight*devicePixelRatio,c=cv.getContext('2d');
  if(!buf||!w)return;const n=peaks.length,top=Math.max(...peaks,.01),pad=h*.25,X=i=>pad+(w-2*pad)*i/(n-1),Y=(i,s)=>h/2+s*Math.max(.01,peaks[i]/top)*h*.4;
  const g=c.createLinearGradient(0,0,w,0);g.addColorStop(0,'#09f');g.addColorStop(1,'#00f');c.fillStyle=g;c.beginPath();
@@ -397,7 +399,7 @@ const open_=()=>{endPick();document.body.classList.add('p');draw()};
 const close_=()=>{if(wide.matches||recorder)return;want=false;stop();document.body.classList.remove('p')};
 function select(i){if(recorder)return;endPick();cur=i;
  [...$('#grid').children].forEach((b,k)=>b.classList.toggle('on',k==i));
- $('#title').textContent=FX[i][0];const m=FX[i][0]=='Merge';$('#big').style.display=m?'none':'';$('#slots').style.display=m?'grid':'none';const big=$('#big');
+ $('#title').textContent=FX[i][0];const m=FX[i][0]=='Stack';$('#big').style.display=m?'none':'';$('#slots').style.display=m?'grid':'none';const big=$('#big');
  const swap=()=>{big.innerHTML=svg(FX[cur][1]);big.firstChild.style.opacity=0;big.firstChild.getBoundingClientRect();big.firstChild.style.opacity=1};
  if(big.firstChild){big.firstChild.style.opacity=0;setTimeout(swap,250)}else swap();
  $('#pitch').style.display=FX[i][0] in semis?'flex':'none';label();flip();build()}
@@ -411,17 +413,17 @@ $('#big').onclick=close_;
 /* ---------- merge: six slots, applied in order ---------- */
 const slots=Array(6).fill(null),DEF={Pitch:2,Deep:1,Speed:2};
 let picking=null,editing=null;
-function endPick(){picking=null;document.body.classList.remove('pick');$('#home header').textContent='Voice Effects'}
+function endPick(){picking=null;document.querySelector('.slot>.wait')?.classList.remove('wait');document.body.classList.remove('pick');$('#home header').textContent='Voices'}
 const sign=v=>(v>0?'+':'')+v;
 function drawSlots(){const box=$('#slots');box.innerHTML='';slots.forEach((c,i)=>{const el=document.createElement('div'),b=document.createElement('button');el.className='slot';
  if(c){const e=FX.find(f=>f[0]==c.n);b.innerHTML=svg(e[1])+c.n+(c.n in DEF?' '+sign(c.v):'');if(c.v<0)b.firstChild.style.transform='scaleX(-1)'}
  else b.innerHTML=svg(p('M50 24L51 76M24 51L76 49',0,'#333',9));
  b.setAttribute('aria-label',c?'Change '+c.n:'Add effect to slot '+(i+1));
- b.onclick=()=>{if(recorder)return;if(picking===i)return endPick();picking=i;stop();document.body.classList.add('pick');$('#home header').textContent='Pick an effect';
+ b.onclick=()=>{if(recorder)return;if(picking===i)return endPick();endPick();picking=i;b.classList.add('wait');stop();document.body.classList.add('pick');$('#home header').textContent='Pick an effect';
   if(!wide.matches)document.body.classList.remove('p')};
  el.append(b);if(c){const x=document.createElement('button');x.className='x';x.textContent='×';x.setAttribute('aria-label','Remove '+c.n);x.onclick=()=>{if(recorder)return;endPick();slots[i]=null;drawSlots();build()};el.append(x)}
  box.append(el)})}
-function fill(n){if(n=='You'||n=='Merge'||recorder)return;const i=picking;slots[i]={n,v:DEF[n]};open_();
+function fill(n){if(n=='You'||n=='Stack'||recorder)return;const i=picking;slots[i]={n,v:DEF[n]};open_();
  if(n in DEF){editing=i;showVal();$('#val').classList.add('show')}else{drawSlots();build()}}
 function showVal(){const c=slots[editing];$('#val h2').textContent=c.n;$('#val b').textContent=sign(c.v)}
 $('#val').onclick=e=>{const d=+e.target.dataset.d,c=slots[editing];if(!d||!c)return;c.v=Math.max(LIMIT[c.n][0],Math.min(LIMIT[c.n][1],c.v+d));showVal()};
